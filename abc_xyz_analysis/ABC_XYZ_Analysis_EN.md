@@ -731,12 +731,15 @@ import pandas as pd
 # Configuration
 # =====================================================================
 value_field = 'Sales'                     # 'Sales' or 'Stock' (quantity)
-file_path = "C:\\Python repositories\\Education project\\src\\data\\input\\" + value_field + ".csv"
+input_dir = "C:/Python repositories/Test 4/input_data/"
+file_path = input_dir + value_field + ".csv"
 
 CSV_SEP = ';'
 DECIMAL = ','
 THOUSANDS = '.'
-DATE_FORMAT = '%d.%m.%Y'                  # '%Y-%m-%d' for ISO dates
+DATE_FORMAT = None                        # None = auto-detect; e.g. '%d.%m.%Y' to force
+DAYFIRST = True                           # only used by the last-resort fallback (EU-style)
+OUTPUT_DIR = input_dir                    # write results where the source CSVs live
 DATA_MODE = 'dense'                       # 'dense' (= Excel), 'sparse', 'lifecycle'
 X_QUANTILE = 0.33
 Y_QUANTILE = 0.66
@@ -746,11 +749,77 @@ FALLBACK_THRESHOLDS = (0.5, 1.0)
 
 DataMode = Literal["dense", "sparse", "lifecycle"]
 
+# Tried in order; the first format that parses *every* value wins.
+CANDIDATE_DATE_FORMATS = (
+    '%d.%m.%Y',
+    '%d.%m.%Y %H:%M:%S',
+    '%Y-%m-%d',
+    '%Y-%m-%d %H:%M:%S',
+    '%d/%m/%Y',
+    '%Y/%m/%d',
+    '%d-%m-%Y',
+    '%Y%m%d',
+)
+
+
+# =====================================================================
+# Date parsing
+# =====================================================================
+def parse_dates(series: pd.Series,
+                date_format: Optional[str] = DATE_FORMAT,
+                dayfirst: bool = DAYFIRST) -> pd.Series:
+    """
+    Robustly convert a string column to datetime.
+
+    Strategy
+    --------
+    1. If `date_format` is given, try it first (warn and continue if it fails).
+    2. Try each CANDIDATE_DATE_FORMATS entry; the first one parsing 100 % of
+       the non-empty values is used -> no silent day/month swapping.
+    3. Fall back to ISO8601, then to format='mixed' with `dayfirst`.
+    4. Raise if anything is still unparseable, showing the offending values.
+    """
+    s = series.astype(str).str.strip()
+    s = s.replace({'': None, 'nan': None, 'NaN': None, 'NaT': None, 'None': None})
+    sample = s.dropna()
+
+    if sample.empty:
+        raise ValueError("Date column is empty – nothing to parse.")
+
+    candidates = []
+    if date_format:
+        candidates.append(date_format)
+    candidates += [f for f in CANDIDATE_DATE_FORMATS if f != date_format]
+
+    for fmt in candidates:
+        parsed = pd.to_datetime(sample, format=fmt, errors='coerce')
+        if parsed.notna().all():
+            if date_format and fmt != date_format:
+                print(f"⚠️  Configured DATE_FORMAT '{date_format}' does not match the data. "
+                      f"Using detected format '{fmt}' instead.")
+            else:
+                print(f"ℹ️  Date format detected: '{fmt}'")
+            return pd.to_datetime(s, format=fmt, errors='coerce')
+
+    # Fallbacks
+    for kwargs, label in (({'format': 'ISO8601'}, 'ISO8601'),
+                          ({'format': 'mixed', 'dayfirst': dayfirst}, f'mixed (dayfirst={dayfirst})')):
+        parsed = pd.to_datetime(sample, errors='coerce', **kwargs)
+        if parsed.notna().all():
+            print(f"⚠️  No single fixed format matched – parsed with {label}. "
+                  f"Verify that day/month are not swapped!")
+            return pd.to_datetime(s, errors='coerce', **kwargs)
+
+    bad = sample[pd.to_datetime(sample, errors='coerce', format='mixed', dayfirst=dayfirst).isna()]
+    raise ValueError(
+        f"Unparseable date values (showing up to 5): {bad.unique()[:5].tolist()}"
+    )
+
 
 # =====================================================================
 # Loading helpers
 # =====================================================================
-def load_long_data(file_path: str, value_field: str, date_format: str = DATE_FORMAT) -> pd.DataFrame:
+def load_long_data(file_path: str, value_field: str, date_format: Optional[str] = DATE_FORMAT) -> pd.DataFrame:
     """Load a long-format ERP dump (Date; SKU; <value_field>) and add a 'Period' (YYYY-MM) column."""
     df = pd.read_csv(
         file_path, sep=CSV_SEP, decimal=DECIMAL, thousands=THOUSANDS,
@@ -766,7 +835,13 @@ def load_long_data(file_path: str, value_field: str, date_format: str = DATE_FOR
         print(f"⚠️  {n_bad} empty/non-numeric '{value_field}' values replaced with 0.")
         df[value_field] = df[value_field].fillna(0.0)
 
-    df['Date'] = pd.to_datetime(df['Date'], format=date_format)
+    df['Date'] = parse_dates(df['Date'], date_format)
+
+    n_nat = int(df['Date'].isna().sum())
+    if n_nat:
+        raise ValueError(f"{file_path}: {n_nat} rows have an invalid/empty Date.")
+
+    df['SKU'] = df['SKU'].str.strip()
     df['Period'] = df['Date'].dt.strftime('%Y-%m')
     return df
 
@@ -988,11 +1063,14 @@ def assign_xyz_groups_wide(
 
 
 # =====================================================================
-# Saving in the same folder as the Python (py or ipynb) file
+# Saving next to the input data
 # =====================================================================
-def save_file(data: pd.DataFrame, name: str) -> None:
-    """Saves a DataFrame to Excel; uses xlsxwriter if installed, otherwise openpyxl."""
-    data_dump = os.path.join(os.getcwd(), f"{name}.xlsx")
+def save_file(data: pd.DataFrame, name: str, output_dir: str = OUTPUT_DIR) -> None:
+    """Saves a DataFrame to Excel in `output_dir`; uses xlsxwriter if installed, otherwise openpyxl."""
+    output_dir = os.path.abspath(output_dir)
+    os.makedirs(output_dir, exist_ok=True)
+    data_dump = os.path.join(output_dir, f"{name}.xlsx")
+
     try:
         import xlsxwriter  # noqa: F401
         engine = "xlsxwriter"
