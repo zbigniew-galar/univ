@@ -1,0 +1,39 @@
+1. Download data:
+	1. Stock
+	2. Sales
+	3. COGS
+2. Connect the data as one file
+3. Extract the year and month (period) as Period column
+``` spreadsheet
+=TEXT(B2;"rrrr-mm")
+```
+4. Copy the Period formula to next sheet (Stock or Sales)
+5. Connect prices from COGS sheet
+``` spreadsheet
+=IFERROR(INDEX(COGS!$B$2:$B$5175;MATCH(A2;COGS!$A$2:$A$5175;0));0)
+```
+6. Calculate the value by multiplying the quantity by the price
+7. Select all (Ctrl+A) Insert -> Pivot table (as new sheet)
+8. Drag and drop SKU as rows, drag and drop Period as Filter, drag and drop Sales or Stock value as Values
+9. Sort the rows (SKU) Descending based Sales or Stock value
+10. Calculate the ratio of sales or stock in the entire portfolio
+``` spreadsheet
+=B4/SUM($B$4:$B$9000)
+```
+11. Calculate the cumulative ratio of sales or stock
+``` spreadsheet
+=SUM(C$4:C4)
+```
+12. Assigning the ABC groups based on the cumulative ratio values
+``` spreadsheet
+=IF(D4<0,8;"A";IF(D4<0,95;"B";"C"))
+```
+13. Do the same for other dataset like stock or vice versa
+14. Alternative pivot from long to wide formula
+``` spreadsheet
+=SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;$A2;Sales!$D$2:$D$95453;T$1)
+```
+
+
+
+
