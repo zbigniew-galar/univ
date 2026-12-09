@@ -58,4 +58,10 @@
 ``` spreadsheet
 = 'Stock value'/ 'Sales value'*30
 ```
+9. (for grade 5 but without the pivot table) Copy SKU column and paste it in new sheet. Remove duplicates (Data -> Remove duplicates)
+10. Copy the Period column paste as values it in the same sheet and remove duplicates copy again and paste as transposed for headers 
+11. Input the formula for Days of Inventory in B2
+``` spreadsheet
+=IFERROR(SUMIFS(Stock!$F$2:$F$95453;Stock!$A$2:$A$95453;$A2;Stock!$D$2:$D$95453;B$1)/SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;$A2;Sales!$D$2:$D$95453;B$1)*30;365)
+```
 
