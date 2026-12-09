@@ -33,7 +33,9 @@
 ``` spreadsheet
 =SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;$A2;Sales!$D$2:$D$95453;T$1)
 ```
-
-
-
+Days of Inventory
+1. Formula to get the Sales value from the Sales sheet
+``` spreadsheet
+=SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;A2;Sales!$D$2:$D$95453;D2)
+```
 
