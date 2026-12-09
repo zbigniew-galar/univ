@@ -53,4 +53,9 @@
 ``` spreadsheet
 =IFERROR(F2/G2*30;365)
 ```
+7. (for grade 5) If we want to have days of inventory from left to right we select Stock data from SKU (column A) to Sales value (column G) and Insert a pivot table in new sheet
+8. We drag and drop SKU as rows, Period as column and create new calculated field inside pivot table. PivotTable Analyze -> Fields, Items and Sets -> Calculated Field. Name it DOI and put the following formula
+``` spreadsheet
+= 'Stock value'/ 'Sales value'*30
+```
 
