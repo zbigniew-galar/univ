@@ -33,9 +33,24 @@
 ``` spreadsheet
 =SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;$A2;Sales!$D$2:$D$95453;T$1)
 ```
-Days of Inventory
-1. Formula to get the Sales value from the Sales sheet
+# Days of inventory
+1. Connect Stock, Sales, and COGS and go to Stock sheet
+2. Extract the year and month (period) as Period column
 ``` spreadsheet
-=SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;A2;Sales!$D$2:$D$95453;D2)
+=TEXT(B2;"rrrr-mm")
+```
+2. Connect prices from COGS sheet
+``` spreadsheet
+=IFERROR(INDEX(COGS!$B$2:$B$5175;MATCH(A2;COGS!$A$2:$A$5175;0));0)
+```
+3. Calculate the value by multiplying the quantity by the price
+4. Copy the Period, COGS, and Stock value columns to Sales sheet and change the header from Stock value to Sales value
+5. Connect sales values from Sales sheet via SUMIFS formula
+``` spreadsheet
+=SUMIFS(Sales!$F$2:$F$95453;Sales!$A$2:$A$95453;A29;Sales!$D$2:$D$95453;D29)
+```
+6. Calculate Days of inventory as new column (for grade 3)
+``` spreadsheet
+=IFERROR(F2/G2*30;365)
 ```
 
